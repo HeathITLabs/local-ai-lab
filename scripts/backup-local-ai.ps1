@@ -13,8 +13,14 @@ $helper=Join-Path $PSScriptRoot 'postgres-backup-snapshot.py'
 $manifestOwned=$false
 $pg='FAIL';$restore='FAIL';$started=$false;$failure=$null
 $manifest=[ordered]@{formatVersion=1;createdAt=(Get-Date).ToUniversalTime().ToString('o');sourceProvider='postgres';postgresDump=$dumpName;gitCommit=$null;postgresVersion=$null;schemaVersion=$null;tables=@();validation=[ordered]@{dump='FAIL';restore='FAIL'};status='FAIL';error=$null}
-function Invoke-DockerCommand([string[]]$a) {
-  $output=& $python.Source $helper command --timeout $CommandTimeoutSeconds -- docker @a
+function Invoke-DockerCommand([string[]]$a,[switch]$Quiet) {
+  if($Quiet){
+    # Expected failures (readiness polling): drop the helper's stderr so retries don't print errors.
+    $ErrorActionPreference='Continue'
+    $output=& $python.Source $helper command --timeout $CommandTimeoutSeconds -- docker @a 2>$null
+  } else {
+    $output=& $python.Source $helper command --timeout $CommandTimeoutSeconds -- docker @a
+  }
   if($LASTEXITCODE -ne 0){throw "Docker command failed or timed out: $($a[0]) $($a[1])"}
   return $output
 }
@@ -49,7 +55,7 @@ try {
   Invoke-DockerCommand @('run','-d','--pull=never','--name',$validator,'--network','none','--tmpfs','/var/lib/postgresql/data:rw,size=1073741824','-e','POSTGRES_DB=solo','-e','POSTGRES_USER=solo','-e','POSTGRES_HOST_AUTH_METHOD=trust',$image)|Out-Null
   $ready=$false
   for($i=0;$i -lt 40;$i++){
-    try { Invoke-DockerCommand @('exec',$validator,'pg_isready','-U','solo','-d','solo')|Out-Null; $ready=$true;break } catch { }
+    try { Invoke-DockerCommand @('exec',$validator,'pg_isready','-U','solo','-d','solo') -Quiet|Out-Null; $ready=$true;break } catch { }
     Start-Sleep -Seconds 1
   }
   if(-not $ready){throw 'Validation database not ready'}
