@@ -22,6 +22,7 @@ volumes:
   valkey-data: null
   langfuse-db: null
   neo4j-data: null
+  studio-data: null
 x-watchtower-labels:
   labels: &watchtower-labels
     - com.centurylinklabs.watchtower.enable=true
@@ -181,6 +182,10 @@ services:
       - STUDIO_SERVICE_HOSTS=solo,n8n,host.docker.internal,rainbow
       - STUDIO_TRUSTED_ORIGINS=${STUDIO_TRUSTED_ORIGINS:-http://rainbow:4250}
       - STUDIO_ENABLE_EXECUTION=${STUDIO_ENABLE_EXECUTION:-true}
+      # Studio's own data: tester reports from Report a problem (ja-heath-studios docs/ALPHA_TESTER_KIT.md).
+      - STUDIO_DATA_DIR=/app/data
+    volumes:
+      - studio-data:/app/data
     depends_on:
       solo:
         condition: service_started
