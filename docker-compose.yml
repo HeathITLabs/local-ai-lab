@@ -23,6 +23,7 @@ volumes:
   langfuse-db: null
   neo4j-data: null
   studio-data: null
+  whisper-models: null
 x-watchtower-labels:
   labels: &watchtower-labels
     - com.centurylinklabs.watchtower.enable=true
@@ -179,7 +180,9 @@ services:
       - COMFYUI_ENDPOINT=http://host.docker.internal:8188
       - N8N_ENDPOINT=http://n8n:5678
       # The only non-loopback hosts the Studio API may call or link to.
-      - STUDIO_SERVICE_HOSTS=solo,n8n,host.docker.internal,rainbow
+      - STUDIO_SERVICE_HOSTS=solo,n8n,host.docker.internal,rainbow,whisper
+      # Dictation (the mic button in text fields): speech to text on the local whisper service.
+      - WHISPER_ENDPOINT=http://whisper:9000
       - STUDIO_TRUSTED_ORIGINS=${STUDIO_TRUSTED_ORIGINS:-http://rainbow:4250}
       - STUDIO_ENABLE_EXECUTION=${STUDIO_ENABLE_EXECUTION:-true}
       # Studio's own data: tester reports from Report a problem (ja-heath-studios docs/ALPHA_TESTER_KIT.md).
@@ -526,6 +529,28 @@ services:
       interval: 3s
       timeout: 10s
       retries: 10
+  whisper:
+    # Dictation for JA Heath Studios: the Studio mic button posts audio to the Studio API, which forwards it here.
+    # CPU only (int8) so it never competes with the story models for GPU memory. Models download once into the volume.
+    labels: *watchtower-labels
+    container_name: whisper
+    image: onerahmet/openai-whisper-asr-webservice:latest
+    restart: unless-stopped
+    expose:
+      - 9000/tcp
+    environment:
+      - ASR_ENGINE=faster_whisper
+      - ASR_MODEL=${WHISPER_MODEL:-small.en}
+      - ASR_DEVICE=cpu
+      - ASR_QUANTIZATION=int8
+      - ASR_MODEL_PATH=/data/whisper
+    volumes:
+      - whisper-models:/data/whisper
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
   searxng:
     labels: *watchtower-labels
     container_name: searxng
