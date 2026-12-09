@@ -117,6 +117,14 @@ services:
       - DRAFT_WRITER_MODEL=qwen/qwen3.8-27b
       # Qwen3.8 is partly in system RAM and needs up to ~11 min a scene; Solo's 10-minute default would cut it off.
       - LLM_AGENT_TIMEOUT_MS=3600000
+      # Book planning on Qwen3.8 too (owner, 2026-12-09): qwen3.5-9b plans repeated events and crossed chapter
+      # boundaries in the trial. Planning calls carry no limit of their own: they use the request timeout saved in the
+      # Status Monitor's model settings (set to 1 hour on 2026-12-09), which overrides LLM_TIMEOUT whenever it is saved.
+      - SCENE_PLAN_MODEL=qwen/qwen3.8-27b
+      - CHAPTER_LADDER_MODEL=qwen/qwen3.8-27b
+      - CAST_SHEET_MODEL=qwen/qwen3.8-27b
+      - PLAN_REVIEW_MODEL=qwen/qwen3.8-27b
+      - LLM_TIMEOUT=3600000
       - STABLE_DIFFUSION_URL=http://comfyui-host:8188
       - STABLE_DIFFUSION_PROVIDER=comfyui
       - QDRANT_URL=http://qdrant:6333
@@ -129,8 +137,9 @@ services:
       - NEO4J_DATABASE=neo4j
       - ENABLE_NEO4J=true
       - SERIES_EDITOR_MODEL=${SERIES_EDITOR_MODEL:-}
-      # Book Spine planning uses the resident qwen3.5-9b: qwable-9b beside it on the 12 GB GPU timed out (AP-05.1).
-      - BOOK_AGENT_MODEL=qwen3.5-9b
+      # Book Spine planning on Qwen3.8 (2026-12-09). The AP-05.1 timeout came from two models sharing the 12 GB GPU;
+      # they now swap just-in-time instead, so each gets the whole GPU.
+      - BOOK_AGENT_MODEL=qwen/qwen3.8-27b
       - CANON_AUDIT_MODEL=${CANON_AUDIT_MODEL:-}
       # Production settings formerly in ja-heath-studios/tools/compose.editorial.yml (H5, ja-heath-studios#10).
       - FACTORY_WORKER_ENABLED=true
