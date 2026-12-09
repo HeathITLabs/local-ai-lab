@@ -109,7 +109,14 @@ services:
       - LOCAL_EMBEDDING_MODEL=text-embedding-nomic-embed-text-v1.5
       - LLM_PROVIDER=local
       - LLM_MODEL=qwen3.5-9b
-      - LLM_CONTEXT_WINDOW=12288
+      # Every model LM Studio loads on demand opens at 32K (its saved per-model default), so a scene is drafted in
+      # one call instead of two halves that replayed each other (model trial, 2026-12-08).
+      - LLM_CONTEXT_WINDOW=32768
+      # Quality over speed (owner, 2026-12-08): scenes are written by Qwen3.8 27B, the strongest prose in the trial.
+      # LM Studio swaps it with qwen3.5-9b on demand (both load just-in-time, so each unloads the other).
+      - DRAFT_WRITER_MODEL=qwen/qwen3.8-27b
+      # Qwen3.8 is partly in system RAM and needs up to ~11 min a scene; Solo's 10-minute default would cut it off.
+      - LLM_AGENT_TIMEOUT_MS=3600000
       - STABLE_DIFFUSION_URL=http://comfyui-host:8188
       - STABLE_DIFFUSION_PROVIDER=comfyui
       - QDRANT_URL=http://qdrant:6333

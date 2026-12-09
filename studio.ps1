@@ -29,7 +29,8 @@ param(
   [switch]$Update,
   # up: how long to wait for READY.
   [int]$TimeoutMinutes = 10,
-  # up: LM Studio context length for the production model; 0 keeps LM Studio's saved default for that model.
+  # up: LM Studio context length for the production model; 0 keeps LM Studio's saved default for that model and loads
+  # it just-in-time. A value loads it with `lms load`, which pins it: it no longer swaps out for the Draft Writer model.
   [int]$ContextLength = 0,
   # down: leave LM Studio's models loaded.
   [switch]$KeepModels,
@@ -48,7 +49,10 @@ $SoloRepo = if ($env:SOLO_REPO_ROOT) { $env:SOLO_REPO_ROOT } else { Join-Path $A
 $StudioRepo = if ($env:STUDIO_REPO_ROOT) { $env:STUDIO_REPO_ROOT } else { Join-Path $AiRoot 'ja-heath-studios' }
 $BackupRoot = if ($env:LOCAL_AI_BACKUP_ROOT) { $env:LOCAL_AI_BACKUP_ROOT } else { Join-Path $AiRoot 'backups\local-ai-lab' }
 $Model = 'qwen3.5-9b'                                   # LLM_MODEL / BOOK_AGENT_MODEL in docker-compose.yml
+$DraftWriterModel = 'qwen/qwen3.8-27b'                  # DRAFT_WRITER_MODEL in docker-compose.yml
 $EmbeddingModel = 'text-embedding-nomic-embed-text-v1.5'  # LOCAL_EMBEDDING_MODEL
+# The two chat models are loaded just-in-time (by a request, not `lms load`) so LM Studio unloads one when the other
+# is asked for; each opens with its saved per-model context (32K, matching LLM_CONTEXT_WINDOW).
 $LmStudio = 'http://127.0.0.1:1234'
 $Host_ = 'rainbow'
 $RequiredContainers = @('solo-postgres', 'neo4j', 'solo', 'studio')
@@ -151,10 +155,13 @@ function Get-StudioStatus {
   if ($null -eq $models) { Add-Check 'LM Studio server' $false "no answer on $LmStudio" }
   else {
     Add-Check 'LM Studio server' $true $LmStudio
-    $m = @($models | Where-Object { $_.id -eq $Model })[0]
-    $loaded = $m -and $m.state -eq 'loaded'
-    $ctx = if ($m -and $m.loaded_context_length) { ", context $($m.loaded_context_length)" } else { '' }
-    Add-Check "Model $Model" $loaded ($(if ($loaded) { "loaded$ctx" } elseif ($m) { 'not loaded: run studio up' } else { 'not downloaded in LM Studio' }))
+    # Chat models swap just-in-time, so a downloaded model that is not loaded right now is still available.
+    foreach ($key in @($Model, $DraftWriterModel)) {
+      $m = @($models | Where-Object { $_.id -eq $key })[0]
+      $loaded = $m -and $m.state -eq 'loaded'
+      $ctx = if ($m -and $m.loaded_context_length) { ", context $($m.loaded_context_length)" } else { '' }
+      Add-Check "Model $key" ([bool]$m) ($(if ($loaded) { "loaded$ctx" } elseif ($m) { 'downloaded; loads on demand' } else { 'not downloaded in LM Studio' }))
+    }
   }
 
   $comfy = Get-Http 'http://127.0.0.1:8188/system_stats' 3
@@ -247,6 +254,15 @@ function Start-LmStudio {
     if ($m -and $m.state -eq 'loaded') { continue }
     if (-not $m) { Write-Warning "LM Studio has no model '$key' downloaded."; continue }
     if (-not $lms) { Write-Warning "Load '$key' in LM Studio (lms CLI not found)."; continue }
+    if ($key -eq $Model -and $ContextLength -le 0) {
+      # A one-token request loads it just-in-time, so it can swap with the Draft Writer model later.
+      Write-Step "Loading $key in LM Studio (just-in-time)"
+      try {
+        $body = @{ model = $key; messages = @(@{ role = 'user'; content = 'OK' }); max_tokens = 1 } | ConvertTo-Json -Depth 4
+        Invoke-RestMethod -Uri "$LmStudio/v1/chat/completions" -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 300 | Out-Null
+      } catch { Write-Warning "Loading $key just-in-time failed: $($_.Exception.Message)" }
+      continue
+    }
     Write-Step "Loading $key in LM Studio"
     $args_ = @('load', $key, '-y')
     if ($key -eq $Model -and $ContextLength -gt 0) { $args_ += @('--context-length', "$ContextLength") }
