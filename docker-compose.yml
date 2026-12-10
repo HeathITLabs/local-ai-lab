@@ -136,6 +136,7 @@ services:
       - CONTINUITY_REVIEW_MODEL=qwen/qwen3.8-27b
       - ARC_THREAD_REVIEW_MODEL=qwen/qwen3.8-27b
       - NARRATIVE_COVERAGE_MODEL=qwen/qwen3.8-27b
+      - EDITORIAL_ANALYSIS_MODEL=qwen/qwen3.8-27b
       - LLM_TIMEOUT=3600000
       - STABLE_DIFFUSION_URL=http://comfyui-host:8188
       - STABLE_DIFFUSION_PROVIDER=comfyui
