@@ -124,6 +124,18 @@ services:
       - CHAPTER_LADDER_MODEL=qwen/qwen3.8-27b
       - CAST_SHEET_MODEL=qwen/qwen3.8-27b
       - PLAN_REVIEW_MODEL=qwen/qwen3.8-27b
+      # Editors and reviewers on Qwen3.8 too (owner, 2026-12-09): the 9B Scene Editor-in-Chief rejected a Qwen3.8
+      # scene's conflict three times running and held the trial book. qwen3.5-9b (LLM_MODEL) is now only the fallback.
+      - STYLE_EDITOR_MODEL=qwen/qwen3.8-27b
+      - COPY_EDITOR_MODEL=qwen/qwen3.8-27b
+      - EDITOR_IN_CHIEF_MODEL=qwen/qwen3.8-27b
+      - CHAPTER_ASSEMBLER_MODEL=qwen/qwen3.8-27b
+      - CHAPTER_REVIEWER_MODEL=qwen/qwen3.8-27b
+      - CONTINUITY_SNAPSHOT_MODEL=qwen/qwen3.8-27b
+      - BOOK_EDITOR_IN_CHIEF_MODEL=qwen/qwen3.8-27b
+      - CONTINUITY_REVIEW_MODEL=qwen/qwen3.8-27b
+      - ARC_THREAD_REVIEW_MODEL=qwen/qwen3.8-27b
+      - NARRATIVE_COVERAGE_MODEL=qwen/qwen3.8-27b
       - LLM_TIMEOUT=3600000
       - STABLE_DIFFUSION_URL=http://comfyui-host:8188
       - STABLE_DIFFUSION_PROVIDER=comfyui
